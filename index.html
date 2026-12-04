@@ -27,7 +27,6 @@
 <main class="shell" id="shell">
   <header class="top"><div class="brand">Hey hooman!</div><div class="loc">Chennai, India</div></header>
   <section class="panel" id="panel" aria-live="polite"></section>
-  <footer class="foot">Your answers help plan a new dog park in Chennai. Taking part is voluntary. To have your details deleted, write to <a href="mailto:hello@heyhooman.in">hello@heyhooman.in</a>. Illustrative photos.</footer>
 </main>
 <script>
 /* The Google Apps Script web app that saves each response to the Google Sheet.
@@ -108,7 +107,7 @@ function render() {
       ${SURVEY_ENDPOINT ? '' : '<div class="note">Preview only — no information is transmitted.</div>'}`;
   }
   html += `<div class="nav">${step > 0 ? '<button class="back" type="button" id="back">Back</button>' : ''}<button class="primary" type="button" id="next">${step === LAST ? 'Finish survey' : 'Continue'}</button></div>
-    <div class="err" id="err" role="alert"></div>${step === 0 ? '<div class="note">8 quick taps · No sign-in needed</div>' : ''}`;
+    <div class="err" id="err" role="alert"></div>${step === 0 ? '<div class="note">8 quick taps · No sign-in needed · Illustrative photos</div>' : ''}`;
   panel.innerHTML = html;
 
   panel.querySelectorAll('.choice').forEach(b => b.onclick = () => pick(+b.dataset.i));
