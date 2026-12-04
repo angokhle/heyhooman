@@ -41,23 +41,24 @@ const PHOTOS = {hero: 'photos/hero.jpg', run: 'photos/run.jpg', sniff: 'photos/s
    a = answers, photo, only = an answer that clears the others, text = an answer that opens a text box.
    If you change answer wording, add the old wording to ALIASES in results/index.html so earlier responses still count. */
 const QS = [
-  {t: 'What do I need more of?', h: 'Pick any.', max: 99, photo: 'hero', only: 'Nothing, I’m happy',
-   a: ['Running free', 'Sniffing around', 'Games and training', 'Quiet time', 'Nothing, I’m happy']},
-  {t: 'What makes my walks hard?', h: 'Pick any.', max: 99, photo: 'rest', only: 'Nothing',
-   a: ['I don’t like other dogs', 'Stray dogs', 'Society rules', 'No space to run', 'Too hot', 'Nothing']},
-  {t: 'Do we have a safe place to relax and unwind now?', max: 1, photo: 'sniff',
+  {t: 'Hooman, what do you think I need more of?', h: 'Pick any.', max: 99, photo: 'hero', only: 'Nothing, you have it all',
+   a: ['More running free', 'More sniffing around', 'More games and training', 'More quiet time', 'Nothing, you have it all']},
+  {t: 'Hooman, what makes our walks hard?', h: 'Pick any.', max: 99, photo: 'rest', only: 'Nothing, our walks are easy',
+   a: ['You don’t get along with other dogs', 'Stray dogs', 'Society rules', 'No space for you to run', 'It’s too hot', 'Nothing, our walks are easy']},
+  {t: 'Hooman, do we have a safe place to relax and unwind?', max: 1, photo: 'sniff',
    text: {answer: 'Yes, it’s:', label: 'Name of the place', field: 'existingPlace'},
-   a: ['No, still looking', 'No, but I’d love one', 'Yes, it’s:', 'We don’t need one']},
-  {t: 'Where do we live?', max: 1, photo: 'run',
+   a: ['No, still looking', 'No, but I’d love one for you', 'Yes, it’s:', 'We don’t need one']},
+  {t: 'Hooman, where do we live?', max: 1, photo: 'run',
    text: {answer: 'Other:', label: 'Your area'},
    a: ['Central (Adyar, Mylapore, T Nagar)', 'ECR', 'OMR', 'Velachery / Pallikaranai', 'GST Road / Tambaram', 'West & North (Anna Nagar, Porur)', 'Other:']},
-  {t: 'How far would you drive to take me there?', max: 1, photo: 'splash',
+  {t: 'Hooman, how far would you drive to take me there?', max: 1, photo: 'splash',
    a: ['30–60 min', '60–90 min', '90+ min', 'Too far for me']},
-  {t: 'What would you pay for 90 minutes, just for us?', max: 1, photo: 'hero',
-   a: ['₹4,000–4,999', '₹5,000–5,999', '₹6,000+', 'Too much for me']},
-  {t: 'How often would we go?', max: 1, photo: 'rest',
+  {t: 'Hooman, what would you pay for 90 minutes, just for us?', max: 1, photo: 'hero',
+   text: {answer: 'Other:', label: 'Your amount in ₹', placeholder: 'e.g. 3,500'},
+   a: ['₹4,000–4,999', '₹5,000–5,999', '₹6,000+', 'Other:']},
+  {t: 'Hooman, how often would we go?', max: 1, photo: 'rest',
    a: ['Every week', '2–3 times a month', 'Once a month', 'A few times a year']},
-  {t: 'Can I be one of the first to try it?', h: 'Leave your number or email. Both are optional.', max: 0, photo: 'hero', a: []}
+  {t: 'Hooman, can I be one of the first to try it?', h: 'Leave your number or email. Both are optional.', max: 0, photo: 'hero', a: []}
 ];
 const LAST = QS.length - 1;
 
@@ -97,7 +98,7 @@ function render() {
     <h2 tabindex="-1">${esc(q.t)}</h2>${q.h ? `<p>${esc(q.h)}</p>` : ''}
     <div class="choices" role="group" aria-label="${esc(q.t)}">${q.a.map((a, i) => `<button class="choice" type="button" data-i="${i}" aria-pressed="${answers[step].includes(a)}">${esc(a)}</button>`).join('')}</div>`;
   if (wantsText(step)) {
-    html += `<label class="field">${esc(q.text.label)}<input id="other" maxlength="80" value="${esc(texts[step])}"></label>`;
+    html += `<label class="field">${esc(q.text.label)}<input id="other" maxlength="80" value="${esc(texts[step])}"${q.text.placeholder ? ` placeholder="${esc(q.text.placeholder)}"` : ''}></label>`;
   }
   if (step === LAST) {
     html += `<label class="field">Phone (optional)<input id="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="25" value="${esc(phone)}" placeholder="Your phone number"></label>

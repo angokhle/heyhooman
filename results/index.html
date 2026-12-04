@@ -98,43 +98,48 @@ const KEY_STORE = 'hh-results-key';
    legacy = old answers with no current equivalent; they only show if someone chose them.
    good = answers that fit Illalur (shown in gold on the drive and price charts). */
 const QUESTIONS = [
-  {id: 'q1', title: 'What do I need more of?', multi: true, rank: true,
-   options: ['Running free', 'Sniffing around', 'Games and training', 'Quiet time', 'Nothing, I’m happy']},
-  {id: 'q2', title: 'What makes my walks hard?', multi: true, rank: true,
-   options: ['I don’t like other dogs', 'Stray dogs', 'Society rules', 'No space to run', 'Too hot', 'I have nowhere to relax', 'Nothing'],
+  {id: 'q1', title: 'Hooman, what do you think I need more of?', multi: true, rank: true,
+   options: ['More running free', 'More sniffing around', 'More games and training', 'More quiet time', 'Nothing, you have it all']},
+  {id: 'q2', title: 'Hooman, what makes our walks hard?', multi: true, rank: true,
+   options: ['You don’t get along with other dogs', 'Stray dogs', 'Society rules', 'No space for you to run', 'It’s too hot', 'I have nowhere to relax', 'Nothing, our walks are easy'],
    legacy: ['I have nowhere to relax']},
-  {id: 'q3', title: 'Do we have a safe place to relax and unwind now?',
-   options: ['No, still looking', 'No, but I’d love one', 'Yes, it’s:', 'We don’t need one']},
-  {id: 'q4', title: 'Where do we live?', rank: true,
+  {id: 'q3', title: 'Hooman, do we have a safe place to relax and unwind?',
+   options: ['No, still looking', 'No, but I’d love one for you', 'Yes, it’s:', 'We don’t need one']},
+  {id: 'q4', title: 'Hooman, where do we live?', rank: true,
    options: ['Central (Adyar, Mylapore, T Nagar)', 'ECR', 'OMR', 'Velachery / Pallikaranai', 'GST Road / Tambaram', 'West & North (Anna Nagar, Porur)', 'Other']},
-  {id: 'q5', title: 'How far would you drive to take me there?', emphasis: true,
+  {id: 'q5', title: 'Hooman, how far would you drive to take me there?', emphasis: true,
    options: ['Under 30 min', '30–60 min', '60–90 min', '90+ min', 'Too far for me'],
    good: ['60–90 min', '90+ min'], legacy: ['Under 30 min']},
-  {id: 'q6', title: 'What would you pay for 90 minutes, just for us?', emphasis: true,
-   options: ['Below ₹4,000', '₹4,000–4,999', '₹5,000–5,999', '₹6,000+', 'Too much for me'],
-   good: ['₹4,000–4,999', '₹5,000–5,999', '₹6,000+'], legacy: ['Below ₹4,000']},
-  {id: 'q7', title: 'How often would we go?',
+  {id: 'q6', title: 'Hooman, what would you pay for 90 minutes, just for us?', emphasis: true,
+   options: ['Below ₹4,000', '₹4,000–4,999', '₹5,000–5,999', '₹6,000+', 'Other'],
+   good: ['₹4,000–4,999', '₹5,000–5,999', '₹6,000+'], legacy: ['Other']},
+  {id: 'q7', title: 'Hooman, how often would we go?',
    options: ['Every week', '2–3 times a month', 'Once a month', 'A few times a year']},
 ];
 
 /* Earlier survey wording -> current wording, so answers from before a wording change count together.
    When the survey's wording changes, add the old wording here. */
 const ALIASES = {
-  q1: {'Running free, off my leash': 'Running free', 'Sniffing new places': 'Sniffing around', 'Training and brain games': 'Games and training',
-       'A calm place to chill': 'Quiet time', 'Nothing, I have it all!': 'Nothing, I’m happy'},
-  q2: {'I don’t get along with other dogs': 'I don’t like other dogs', 'Stray dogs scare me on walks': 'Stray dogs',
-       'Our society has strict pet rules': 'Society rules', 'The heat cuts my walks short': 'Too hot', 'None of these': 'Nothing'},
-  q3: {'Still looking': 'No, still looking', 'Not yet, but I’d love one': 'No, but I’d love one', 'We’re happy as we are': 'We don’t need one'},
+  q1: {'Running free, off my leash': 'More running free', 'Sniffing new places': 'More sniffing around', 'Training and brain games': 'More games and training',
+       'A calm place to chill': 'More quiet time', 'Nothing, I have it all!': 'Nothing, you have it all',
+       'Running free': 'More running free', 'Sniffing around': 'More sniffing around', 'Games and training': 'More games and training',
+       'Quiet time': 'More quiet time', 'Nothing, I’m happy': 'Nothing, you have it all'},
+  q2: {'I don’t get along with other dogs': 'You don’t get along with other dogs', 'Stray dogs scare me on walks': 'Stray dogs',
+       'Our society has strict pet rules': 'Society rules', 'The heat cuts my walks short': 'It’s too hot', 'None of these': 'Nothing, our walks are easy',
+       'I don’t like other dogs': 'You don’t get along with other dogs', 'No space to run': 'No space for you to run',
+       'Too hot': 'It’s too hot', 'Nothing': 'Nothing, our walks are easy'},
+  q3: {'Still looking': 'No, still looking', 'Not yet, but I’d love one': 'No, but I’d love one for you', 'We’re happy as we are': 'We don’t need one',
+       'No, but I’d love one': 'No, but I’d love one for you'},
   q4: {'Outside Chennai': 'Other'},
   q5: {'I wouldn’t drive that far': 'Too far for me'},
-  q6: {'That’s more than I’d pay': 'Too much for me'},
+  q6: {'That’s more than I’d pay': 'Below ₹4,000', 'Too much for me': 'Below ₹4,000'},
 };
 
 /* Turns one sheet row into current wording: lists for pick-any questions, single values for the rest.
    Pick-any answers are stored as one comma-joined cell, and some answers contain commas themselves,
    so known answers are matched longest first rather than split on commas. */
 function normalize(r) {
-  const out = {...r, otherArea: ''};
+  const out = {...r, typed: {}};
   for (const q of QUESTIONS) {
     const alias = ALIASES[q.id] || {}, cell = String(r[q.id] || '').trim();
     if (q.multi) {
@@ -143,13 +148,23 @@ function normalize(r) {
         if (rest.includes(known)) { const v = alias[known] || known; if (!found.includes(v)) found.push(v); rest = rest.replace(known, ''); }
       }
       out[q.id] = found;
-    } else if (q.id === 'q4' && cell.startsWith('Other:')) {
-      out.q4 = 'Other'; out.otherArea = cell.slice(6).trim();
+    } else if (cell.startsWith('Other:')) {
+      // A typed answer, e.g. "Other: Kanchipuram" or "Other: 3,500"
+      out.typed[q.id] = cell.slice(6).trim();
+      out[q.id] = q.id === 'q6' ? priceBucket(out.typed.q6) : 'Other';
     } else {
       out[q.id] = alias[cell] || cell;
     }
   }
   return out;
+}
+/* A typed price ("3,500", "₹4500", "5k", "3000-4000") goes into the matching range, using the first number.
+   Anything without a number stays as "Other" and is listed under "Amounts people typed". */
+function priceBucket(text) {
+  const m = String(text).replace(/,/g, '').match(/(\d+(?:\.\d+)?)\s*(k)?/i);
+  if (!m) return 'Other';
+  const n = parseFloat(m[1]) * (m[2] ? 1000 : 1);
+  return n >= 6000 ? '₹6,000+' : n >= 5000 ? '₹5,000–5,999' : n >= 4000 ? '₹4,000–4,999' : 'Below ₹4,000';
 }
 const SOURCE_NAMES = {whatsapp: 'WhatsApp', instagram: 'Instagram', direct: 'Direct link', test: 'Test'};
 
@@ -260,7 +275,7 @@ function render() {
   const pays4 = r => ['₹4,000–4,999', '₹5,000–5,999', '₹6,000+'].includes(r.q6);
   const pays5 = r => ['₹5,000–5,999', '₹6,000+'].includes(r.q6);
   const both = list.filter(r => r.q5 && r.q6);
-  const looking = q3.filter(r => ['No, still looking', 'No, but I’d love one'].includes(r.q3)).length;
+  const looking = q3.filter(r => ['No, still looking', 'No, but I’d love one for you'].includes(r.q3)).length;
   const signups = list.filter(r => r.signedUp).length;
   const tile = (label, value, sub, cls = '') => el('div', {class: 'tile ' + cls}, el('div', {class: 'label', text: label}), el('div', {class: 'value', text: value}), el('div', {class: 'sub', text: sub}));
   const share = (n, d) => `${pct(n, d)}%`;
@@ -279,7 +294,7 @@ function render() {
     el('h2', {class: 'section', text: 'Every question'}),
     el('div', {class: 'grid'}, QUESTIONS.map(q => chart(q, list))),
     el('h2', {class: 'section', text: 'Breakdowns'}),
-    el('div', {class: 'grid'}, areaTable(list, far, pays4), channelTable(list), placesTable(list), otherAreasTable(list))
+    el('div', {class: 'grid'}, areaTable(list, far, pays4), channelTable(list), placesTable(list), otherAreasTable(list), typedPricesTable(list))
   );
   app.replaceChildren(filters, content);
 }
@@ -342,7 +357,8 @@ function typedTable(values, title, meta, head, none) {
     body.length ? tableView([head, 'Mentions'], body, true) : el('p', {class: 'meta', text: none}));
 }
 const placesTable = list => typedTable(list.map(r => r.place), 'Places people already use', 'Typed after “Yes, it’s:” on the safe place question', 'Place', 'None named yet.');
-const otherAreasTable = list => typedTable(list.map(r => r.otherArea), 'Other areas people typed', 'From “Other:” on the where-do-we-live question', 'Area', 'None typed yet.');
+const otherAreasTable = list => typedTable(list.map(r => r.typed.q4), 'Other areas people typed', 'From “Other:” on the where-do-we-live question', 'Area', 'None typed yet.');
+const typedPricesTable = list => typedTable(list.map(r => r.typed.q6), 'Amounts people typed', 'From “Other:” on the price question. Each is also counted in its range above.', 'Amount', 'None typed yet.');
 
 function showTip(e, row, value, name) {
   tip.replaceChildren(el('b', {text: value}), el('span', {text: name}));
