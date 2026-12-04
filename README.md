@@ -75,4 +75,4 @@ One row per response: time, source, the answer to each question, the place they 
 
 ## Privacy
 
-The page asks for permission before taking a phone number or email, and says they're used only for early-access updates. The footer gives **hello@heyhooman.in** for deletion requests, so make sure that address reaches you. Delete contact details once the launch list has been used.
+The page asks for permission before taking a phone number or email, and says they're used only for early-access updates. Delete contact details once the launch list has been used.
