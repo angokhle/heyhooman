@@ -94,26 +94,63 @@ th.n{text-align:right}
 const SURVEY_ENDPOINT = 'https://script.google.com/macros/s/AKfycby4KUXgllT_LcLXf0x1v93LiCOwrvSxEUnAGhmHk5YstN0JyfUyCiZLlUS_RJxaXOqDFg/exec';
 const KEY_STORE = 'hh-results-key';
 
-/* Answer options in survey order. Older wording is listed too, so early responses still count.
+/* Answer options in survey order, using the survey's current wording.
+   legacy = old answers with no current equivalent; they only show if someone chose them.
    good = answers that fit Illalur (shown in gold on the drive and price charts). */
 const QUESTIONS = [
-  {id: 'q1', title: 'What do I miss the most?', multi: true, rank: true,
-   options: ['Running free, off my leash', 'Sniffing new places', 'Training and brain games', 'A calm place to chill', 'Nothing, I have it all!']},
-  {id: 'q2', title: 'Do any of these sound like me?', multi: true, rank: true,
-   options: ['I don’t get along with other dogs', 'Stray dogs scare me on walks', 'Our society has strict pet rules', 'I have nowhere to relax', 'The heat cuts my walks short', 'None of these']},
-  {id: 'q3', title: 'Have you found a stress-free place for us?',
-   options: ['Still looking', 'Not yet, but I’d love one', 'We’re happy as we are', 'Yes, it’s:']},
-  {id: 'q4', title: 'Which part of Chennai do we call home?', rank: true,
-   options: ['Central (Adyar, Mylapore, T Nagar)', 'ECR', 'OMR', 'Velachery / Pallikaranai', 'GST Road / Tambaram', 'West & North (Anna Nagar, Porur)', 'Outside Chennai']},
-  {id: 'q5', title: 'How far would you drive for 90 off-leash minutes?', emphasis: true,
-   options: ['Under 30 min', '30–60 min', '60–90 min', '90+ min', 'I wouldn’t drive that far'],
+  {id: 'q1', title: 'What do I need more of?', multi: true, rank: true,
+   options: ['Running free', 'Sniffing around', 'Games and training', 'Quiet time', 'Nothing, I’m happy']},
+  {id: 'q2', title: 'What makes my walks hard?', multi: true, rank: true,
+   options: ['I don’t like other dogs', 'Stray dogs', 'Society rules', 'No space to run', 'Too hot', 'I have nowhere to relax', 'Nothing'],
+   legacy: ['I have nowhere to relax']},
+  {id: 'q3', title: 'Do we have a safe place to relax and unwind now?',
+   options: ['No, still looking', 'No, but I’d love one', 'Yes, it’s:', 'We don’t need one']},
+  {id: 'q4', title: 'Where do we live?', rank: true,
+   options: ['Central (Adyar, Mylapore, T Nagar)', 'ECR', 'OMR', 'Velachery / Pallikaranai', 'GST Road / Tambaram', 'West & North (Anna Nagar, Porur)', 'Other']},
+  {id: 'q5', title: 'How far would you drive to take me there?', emphasis: true,
+   options: ['Under 30 min', '30–60 min', '60–90 min', '90+ min', 'Too far for me'],
    good: ['60–90 min', '90+ min'], legacy: ['Under 30 min']},
-  {id: 'q6', title: 'How much would you pay for those 90 minutes?', emphasis: true,
-   options: ['Below ₹4,000', '₹4,000–4,999', '₹5,000–5,999', '₹6,000+', 'That’s more than I’d pay'],
+  {id: 'q6', title: 'What would you pay for 90 minutes, just for us?', emphasis: true,
+   options: ['Below ₹4,000', '₹4,000–4,999', '₹5,000–5,999', '₹6,000+', 'Too much for me'],
    good: ['₹4,000–4,999', '₹5,000–5,999', '₹6,000+'], legacy: ['Below ₹4,000']},
-  {id: 'q7', title: 'How often would you take me there?',
+  {id: 'q7', title: 'How often would we go?',
    options: ['Every week', '2–3 times a month', 'Once a month', 'A few times a year']},
 ];
+
+/* Earlier survey wording -> current wording, so answers from before a wording change count together.
+   When the survey's wording changes, add the old wording here. */
+const ALIASES = {
+  q1: {'Running free, off my leash': 'Running free', 'Sniffing new places': 'Sniffing around', 'Training and brain games': 'Games and training',
+       'A calm place to chill': 'Quiet time', 'Nothing, I have it all!': 'Nothing, I’m happy'},
+  q2: {'I don’t get along with other dogs': 'I don’t like other dogs', 'Stray dogs scare me on walks': 'Stray dogs',
+       'Our society has strict pet rules': 'Society rules', 'The heat cuts my walks short': 'Too hot', 'None of these': 'Nothing'},
+  q3: {'Still looking': 'No, still looking', 'Not yet, but I’d love one': 'No, but I’d love one', 'We’re happy as we are': 'We don’t need one'},
+  q4: {'Outside Chennai': 'Other'},
+  q5: {'I wouldn’t drive that far': 'Too far for me'},
+  q6: {'That’s more than I’d pay': 'Too much for me'},
+};
+
+/* Turns one sheet row into current wording: lists for pick-any questions, single values for the rest.
+   Pick-any answers are stored as one comma-joined cell, and some answers contain commas themselves,
+   so known answers are matched longest first rather than split on commas. */
+function normalize(r) {
+  const out = {...r, otherArea: ''};
+  for (const q of QUESTIONS) {
+    const alias = ALIASES[q.id] || {}, cell = String(r[q.id] || '').trim();
+    if (q.multi) {
+      let rest = cell; const found = [];
+      for (const known of [...Object.keys(alias), ...q.options].sort((a, b) => b.length - a.length)) {
+        if (rest.includes(known)) { const v = alias[known] || known; if (!found.includes(v)) found.push(v); rest = rest.replace(known, ''); }
+      }
+      out[q.id] = found;
+    } else if (q.id === 'q4' && cell.startsWith('Other:')) {
+      out.q4 = 'Other'; out.otherArea = cell.slice(6).trim();
+    } else {
+      out[q.id] = alias[cell] || cell;
+    }
+  }
+  return out;
+}
 const SOURCE_NAMES = {whatsapp: 'WhatsApp', instagram: 'Instagram', direct: 'Direct link', test: 'Test'};
 
 let key = '', rows = [], fetchedAt = null;
@@ -161,7 +198,7 @@ async function load() {
     const out = await res.json();
     if (!out.ok) { store.clear(); return 'That password didn’t work. Check it and try again.'; }
     if (!Array.isArray(out.rows)) return 'The sheet’s script needs the latest update before results can show. See the README.';
-    rows = out.rows; fetchedAt = new Date();
+    rows = out.rows.map(normalize); fetchedAt = new Date();
     store.set(key);
     render();
     return '';
@@ -181,12 +218,10 @@ function filtered() {
 }
 
 function count(q, list) {
-  const answered = list.filter(r => r[q.id]);
+  const answered = list.filter(r => q.multi ? r[q.id].length : r[q.id]);
   const counts = new Map(q.options.map(o => [o, 0]));
   for (const r of answered) {
-    const cell = r[q.id];
-    if (q.multi) { q.options.forEach(o => { if (cell.includes(o)) counts.set(o, counts.get(o) + 1); }); }
-    else counts.set(cell, (counts.get(cell) || 0) + 1);
+    for (const v of q.multi ? r[q.id] : [r[q.id]]) counts.set(v, (counts.get(v) || 0) + 1);
   }
   let items = [...counts].map(([name, n]) => ({name, n}));
   items = items.filter(it => it.n > 0 || !(q.legacy || []).includes(it.name)); // hide old options nobody chose
@@ -225,7 +260,7 @@ function render() {
   const pays4 = r => ['₹4,000–4,999', '₹5,000–5,999', '₹6,000+'].includes(r.q6);
   const pays5 = r => ['₹5,000–5,999', '₹6,000+'].includes(r.q6);
   const both = list.filter(r => r.q5 && r.q6);
-  const looking = q3.filter(r => ['Still looking', 'Not yet, but I’d love one'].includes(r.q3)).length;
+  const looking = q3.filter(r => ['No, still looking', 'No, but I’d love one'].includes(r.q3)).length;
   const signups = list.filter(r => r.signedUp).length;
   const tile = (label, value, sub, cls = '') => el('div', {class: 'tile ' + cls}, el('div', {class: 'label', text: label}), el('div', {class: 'value', text: value}), el('div', {class: 'sub', text: sub}));
   const share = (n, d) => `${pct(n, d)}%`;
@@ -238,13 +273,13 @@ function render() {
       tile('Would pay ₹4,000+', share(q6.filter(pays4).length, q6.length), ofN(q6.filter(pays4).length, q6.length), 'key'),
       tile('Drive 60+ min and pay ₹4,000+', share(both.filter(r => far(r) && pays4(r)).length, both.length), ofN(both.filter(r => far(r) && pays4(r)).length, both.length) + ' · your likeliest customers', 'key'),
       tile('Would pay ₹5,000+', share(q6.filter(pays5).length, q6.length), ofN(q6.filter(pays5).length, q6.length)),
-      tile('Want a stress-free place', share(looking, q3.length), ofN(looking, q3.length) + ' still looking or would love one'),
+      tile('Want a safe place', share(looking, q3.length), ofN(looking, q3.length) + ' still looking or would love one'),
       tile('Early-access sign-ups', signups.toLocaleString('en-IN'), 'agreed to be contacted')
     ),
     el('h2', {class: 'section', text: 'Every question'}),
     el('div', {class: 'grid'}, QUESTIONS.map(q => chart(q, list))),
     el('h2', {class: 'section', text: 'Breakdowns'}),
-    el('div', {class: 'grid'}, areaTable(list, far, pays4), channelTable(list), placesTable(list))
+    el('div', {class: 'grid'}, areaTable(list, far, pays4), channelTable(list), placesTable(list), otherAreasTable(list))
   );
   app.replaceChildren(filters, content);
 }
@@ -278,7 +313,7 @@ function tableView(head, body, open = false) {
 }
 
 function areaTable(list, far, pays4) {
-  const q = QUESTIONS[3], groups = new Map();
+  const groups = new Map();
   list.filter(r => r.q4).forEach(r => { if (!groups.has(r.q4)) groups.set(r.q4, []); groups.get(r.q4).push(r); });
   const body = [...groups].sort((a, b) => b[1].length - a[1].length).map(([area, rs]) => {
     const d5 = rs.filter(r => r.q5), d6 = rs.filter(r => r.q6);
@@ -296,15 +331,18 @@ function channelTable(list) {
     tableView(['Channel', 'Responses', 'Sign-ups'], body, true));
 }
 
-function placesTable(list) {
+// Counts typed answers, treating different capitalisation as the same answer.
+function typedTable(values, title, meta, head, none) {
   const groups = new Map();
-  list.map(r => (r.place || '').trim()).filter(Boolean).forEach(p => {
+  values.map(v => (v || '').trim()).filter(Boolean).forEach(p => {
     const k = p.toLowerCase(); const g = groups.get(k) || {name: p, n: 0}; g.n++; groups.set(k, g);
   });
   const body = [...groups.values()].sort((a, b) => b.n - a.n).map(g => [g.name, g.n]);
-  return el('section', {class: 'card'}, el('h2', {text: 'Places people already use'}), el('div', {class: 'meta', text: 'Named in “Yes, it’s:” on the stress-free place question'}),
-    body.length ? tableView(['Place', 'Mentions'], body, true) : el('p', {class: 'meta', text: 'None named yet.'}));
+  return el('section', {class: 'card'}, el('h2', {text: title}), el('div', {class: 'meta', text: meta}),
+    body.length ? tableView([head, 'Mentions'], body, true) : el('p', {class: 'meta', text: none}));
 }
+const placesTable = list => typedTable(list.map(r => r.place), 'Places people already use', 'Typed after “Yes, it’s:” on the safe place question', 'Place', 'None named yet.');
+const otherAreasTable = list => typedTable(list.map(r => r.otherArea), 'Other areas people typed', 'From “Other:” on the where-do-we-live question', 'Area', 'None typed yet.');
 
 function showTip(e, row, value, name) {
   tip.replaceChildren(el('b', {text: value}), el('span', {text: name}));

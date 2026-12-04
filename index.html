@@ -37,29 +37,32 @@ const SURVEY_ENDPOINT = 'https://script.google.com/macros/s/AKfycby4KUXgllT_LcLX
 /* Background photos. To change one, replace the file in the photos folder with the same name. */
 const PHOTOS = {hero: 'photos/hero.jpg', run: 'photos/run.jpg', sniff: 'photos/sniff.jpg', splash: 'photos/splash.jpg', rest: 'photos/rest.jpg'};
 
-/* Each question: title, hint, how many answers (1 = one, 0 = contact details), answers, photo.
-   Answer wording must stay the same as the live survey so the sheet stays consistent. */
+/* Each question: t = title, h = hint (optional), max = how many answers (1 = one, 99 = any, 0 = contact details),
+   a = answers, photo, only = an answer that clears the others, text = an answer that opens a text box.
+   If you change answer wording, add the old wording to ALIASES in results/index.html so earlier responses still count. */
 const QS = [
-  {t: 'What do I miss the most?', h: 'Pick up to two.', max: 2, photo: 'run', only: 'Nothing, I have it all!',
-   a: ['Running free, off my leash', 'Sniffing new places', 'Training and brain games', 'A calm place to chill', 'Nothing, I have it all!']},
-  {t: 'Do any of these sound like me?', h: 'Select all that apply.', max: 6, photo: 'rest', only: 'None of these',
-   a: ['I don’t get along with other dogs', 'Stray dogs scare me on walks', 'Our society has strict pet rules', 'I have nowhere to relax', 'The heat cuts my walks short', 'None of these']},
-  {t: 'Have you found a stress-free place for us?', h: 'Choose one.', max: 1, photo: 'sniff',
-   a: ['Still looking', 'Not yet, but I’d love one', 'We’re happy as we are', 'Yes, it’s:']},
-  {t: 'Which part of Chennai do we call home?', h: 'Choose one.', max: 1, photo: 'hero',
-   a: ['Central (Adyar, Mylapore, T Nagar)', 'ECR', 'OMR', 'Velachery / Pallikaranai', 'GST Road / Tambaram', 'West & North (Anna Nagar, Porur)', 'Outside Chennai']},
-  {t: 'How far would you drive for 90 off-leash minutes?', h: 'Imagine grass, a pool and space for my zoomies.', max: 1, photo: 'splash',
-   a: ['30–60 min', '60–90 min', '90+ min', 'I wouldn’t drive that far']},
-  {t: 'How much would you pay for those 90 minutes?', h: 'Choose one.', max: 1, photo: 'run',
-   a: ['₹4,000–4,999', '₹5,000–5,999', '₹6,000+', 'That’s more than I’d pay']},
-  {t: 'How often would you take me there?', h: 'Choose one.', max: 1, photo: 'rest',
+  {t: 'What do I need more of?', h: 'Pick any.', max: 99, photo: 'run', only: 'Nothing, I’m happy',
+   a: ['Running free', 'Sniffing around', 'Games and training', 'Quiet time', 'Nothing, I’m happy']},
+  {t: 'What makes my walks hard?', h: 'Pick any.', max: 99, photo: 'rest', only: 'Nothing',
+   a: ['I don’t like other dogs', 'Stray dogs', 'Society rules', 'No space to run', 'Too hot', 'Nothing']},
+  {t: 'Do we have a safe place to relax and unwind now?', max: 1, photo: 'sniff',
+   text: {answer: 'Yes, it’s:', label: 'Name of the place', field: 'existingPlace'},
+   a: ['No, still looking', 'No, but I’d love one', 'Yes, it’s:', 'We don’t need one']},
+  {t: 'Where do we live?', max: 1, photo: 'hero',
+   text: {answer: 'Other:', label: 'Your area'},
+   a: ['Central (Adyar, Mylapore, T Nagar)', 'ECR', 'OMR', 'Velachery / Pallikaranai', 'GST Road / Tambaram', 'West & North (Anna Nagar, Porur)', 'Other:']},
+  {t: 'How far would you drive to take me there?', max: 1, photo: 'splash',
+   a: ['30–60 min', '60–90 min', '90+ min', 'Too far for me']},
+  {t: 'What would you pay for 90 minutes, just for us?', max: 1, photo: 'run',
+   a: ['₹4,000–4,999', '₹5,000–5,999', '₹6,000+', 'Too much for me']},
+  {t: 'How often would we go?', max: 1, photo: 'rest',
    a: ['Every week', '2–3 times a month', 'Once a month', 'A few times a year']},
-  {t: 'Can I be one of the first dogs to try it?', h: 'Leave your number and email, hooman! Both are optional.', max: 0, photo: 'hero', a: []}
+  {t: 'Can I be one of the first to try it?', h: 'Leave your number or email. Both are optional.', max: 0, photo: 'hero', a: []}
 ];
-const PLACE_ANSWER = 'Yes, it’s:';
 const LAST = QS.length - 1;
 
-let step = -1, answers = QS.map(() => []), place = '', phone = '', email = '', consent = false, honey = '', startedAt = null, sending = false;
+let step = -1, answers = QS.map(() => []), texts = QS.map(() => ''), phone = '', email = '', consent = false, honey = '', startedAt = null, sending = false;
+const wantsText = i => QS[i].text && answers[i].includes(QS[i].text.answer);
 const panel = document.getElementById('panel'), photo = document.getElementById('photo'), shell = document.getElementById('shell');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 
@@ -76,10 +79,10 @@ function render() {
   if (step === -1) {
     panel.className = 'panel intro';
     panel.innerHTML = `<div class="eyebrow">A little more freedom. A lot more sniffing.</div>
-      <h1>Could Chennai have a <em>sensory haven</em> for my paws, nose and soul?</h1>
-      <p>Run free. Sniff endlessly. Splash around. Unwind under the trees. Will you help me find it?</p>
+      <h1>A safe place for me to <em>run free</em> near Chennai?</h1>
+      <p>Grass, water, trees and no strays. Help me get it.</p>
       <button class="primary" id="start">Take the 2-minute survey</button>
-      <div class="note">8 questions · No sign-in required</div>`;
+      <div class="note">8 quick taps · No sign-in needed</div>`;
     document.getElementById('start').onclick = () => { step = 0; if (!startedAt) startedAt = Date.now(); render(); };
     return;
   }
@@ -97,16 +100,16 @@ function render() {
   const q = QS[step];
   let html = `<div class="count">Question ${step + 1} of ${QS.length}</div>
     <div class="bar" role="progressbar" aria-label="Survey progress" aria-valuenow="${step + 1}" aria-valuemin="0" aria-valuemax="${QS.length}"><span style="width:${(step + 1) / QS.length * 100}%"></span></div>
-    <h2 tabindex="-1">${esc(q.t)}</h2><p>${esc(q.h)}</p>
+    <h2 tabindex="-1">${esc(q.t)}</h2>${q.h ? `<p>${esc(q.h)}</p>` : ''}
     <div class="choices" role="group" aria-label="${esc(q.t)}">${q.a.map((a, i) => `<button class="choice" type="button" data-i="${i}" aria-pressed="${answers[step].includes(a)}">${esc(a)}</button>`).join('')}</div>`;
-  if (answers[step].includes(PLACE_ANSWER)) {
-    html += `<label class="field">Name of the place<input id="place" maxlength="100" value="${esc(place)}"></label>`;
+  if (wantsText(step)) {
+    html += `<label class="field">${esc(q.text.label)}<input id="other" maxlength="80" value="${esc(texts[step])}"></label>`;
   }
   if (step === LAST) {
     html += `<label class="field">Phone (optional)<input id="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="25" value="${esc(phone)}" placeholder="Your phone number"></label>
       <label class="field">Email (optional)<input id="email" type="email" autocomplete="email" maxlength="120" value="${esc(email)}" placeholder="Your email address"></label>
       <input id="website" class="hp" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" value="">
-      <label class="consent"><input id="consent" type="checkbox" ${consent ? 'checked' : ''}> Yes, you can contact me about early access and updates. I can opt out anytime.</label>
+      <label class="consent"><input id="consent" type="checkbox" ${consent ? 'checked' : ''}> Yes, you can contact me about early access. I can opt out anytime.</label>
       ${SURVEY_ENDPOINT ? '' : '<div class="note">Preview only — no information is transmitted.</div>'}`;
   }
   html += `<div class="nav"><button class="back" type="button" id="back">Back</button><button class="primary" type="button" id="next">${step === LAST ? 'Finish survey' : 'Continue'}</button></div>
@@ -115,7 +118,7 @@ function render() {
 
   panel.querySelectorAll('.choice').forEach(b => b.onclick = () => pick(+b.dataset.i));
   const bind = (id, fn, ev = 'input') => { const el = document.getElementById(id); if (el) el.addEventListener(ev, fn); };
-  bind('place', e => place = e.target.value);
+  bind('other', e => texts[step] = e.target.value);
   bind('phone', e => phone = e.target.value);
   bind('email', e => email = e.target.value);
   bind('website', e => honey = e.target.value);
@@ -144,7 +147,7 @@ function pick(i) {
 async function next() {
   if (sending) return;
   if (step < LAST && !answers[step].length) { showError('Please choose an answer.'); return; }
-  if (answers[step].includes(PLACE_ANSWER) && !place.trim()) { showError('Please enter the name of the place.'); return; }
+  if (step < LAST && wantsText(step) && !texts[step].trim()) { showError('Please type it in the box.'); return; }
   if (step < LAST) { step++; render(); return; }
 
   if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { showError('Please enter a valid email, or leave it blank.'); return; }
@@ -154,8 +157,10 @@ async function next() {
     survey: 'hey-hooman-chennai-v1',
     submittedAt: new Date().toISOString(),
     source: new URLSearchParams(location.search).get('src') || 'direct',
-    answers: Object.fromEntries(QS.slice(0, LAST).map((_, i) => ['q' + (i + 1), answers[i]])),
-    existingPlace: answers[2].includes(PLACE_ANSWER) ? place.trim() : '',
+    // A typed answer goes into its own column (the place in Q3) or into the answer itself ("Other: Kanchipuram" in Q4).
+    answers: Object.fromEntries(QS.slice(0, LAST).map((q, i) => ['q' + (i + 1),
+      answers[i].map(a => q.text && !q.text.field && a === q.text.answer ? `${a} ${texts[i].trim()}` : a)])),
+    existingPlace: wantsText(2) ? texts[2].trim() : '',
     phone: phone.trim(), email: email.trim(), contactConsent: consent,
     elapsedSec: startedAt ? Math.round((Date.now() - startedAt) / 1000) : null,
     website: honey
