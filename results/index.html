@@ -83,7 +83,7 @@ th.n{text-align:right}
 <body>
 <div class="wrap">
   <header>
-    <div class="brand">Hey hooman!<span>Survey results</span></div>
+    <div class="brand">Hey hooman!<span>Survey results · <a href="v1/" style="color:inherit">earlier 8-question survey</a></span></div>
     <button class="linkbtn" id="forget" hidden>Log out on this device</button>
   </header>
   <div id="app"></div>
@@ -94,81 +94,60 @@ th.n{text-align:right}
 const SURVEY_ENDPOINT = 'https://script.google.com/macros/s/AKfycby4KUXgllT_LcLXf0x1v93LiCOwrvSxEUnAGhmHk5YstN0JyfUyCiZLlUS_RJxaXOqDFg/exec';
 const KEY_STORE = 'hh-results-key';
 
-/* Answer options in survey order, using the survey's current wording.
-   legacy = old answers with no current equivalent; they only show if someone chose them.
-   good = answers that fit Illalur (shown in gold on the drive and price charts). */
+/* The 12-question survey (v2). Wording must match the survey page exactly.
+   multi = pick any; rank = sort bars by count; good = answers that fit Illalur (gold on those charts). */
 const QUESTIONS = [
-  {id: 'q1', title: 'Hooman, what do you think I need more of?', multi: true, rank: true,
-   options: ['Running free in a safe, fenced space', 'More sniffing around', 'Playing in water', 'More quiet time', 'More games and training', 'Nothing, you have it all'],
-   legacy: ['More games and training']},
-  {id: 'q2', title: 'Hooman, what makes our walks hard?', multi: true, rank: true,
-   options: ['You don’t get along with other dogs', 'Stray dogs', 'Society rules', 'No space for you to run', 'It’s too hot', 'I have nowhere to relax', 'Nothing, our walks are easy'],
-   legacy: ['I have nowhere to relax']},
-  {id: 'q3', title: 'Hooman, do we have a safe place to relax and unwind?',
-   options: ['No, still looking', 'No, but I’d love one for you', 'Yes, it’s:', 'We don’t need one']},
-  {id: 'q4', title: 'Hooman, where do we live?', rank: true,
+  {id: 'q1', title: 'Hooman, which of these sound like me?', multi: true, rank: true,
+   options: ['You’re a puppy (under 1 year)', 'You’re a senior (8 years or older)', 'You’re small', 'You’re medium-sized', 'You’re large',
+             'You’re an indie', 'You love other dogs', 'You’re shy or nervous', 'You’re not good with other dogs']},
+  {id: 'q2', title: 'Hooman, what do you think I need more of?', multi: true, rank: true,
+   options: ['Running free in a safe, fenced space', 'More sniffing around', 'Playing in water', 'Playing with other dogs', 'More quiet time', 'Nothing, you have it all']},
+  {id: 'q3', title: 'Hooman, what makes our walks hard?', multi: true, rank: true,
+   options: ['You don’t get along with other dogs', 'Stray dogs', 'Society rules', 'No space for you to run', 'It’s too hot', 'Nothing, our walks are easy']},
+  {id: 'q4', title: 'Apart from walks, where do you take me now?', multi: true, rank: true,
+   options: ['The beach', 'A pet-friendly café', 'Daycare', 'A dog park or play area', 'A friend’s place or a farmhouse', 'Nowhere, just walks near home', 'Other']},
+  {id: 'q5', title: 'Hooman, where do we live?', rank: true,
    options: ['Central (Adyar, Mylapore, T Nagar)', 'ECR', 'OMR', 'Velachery / Pallikaranai', 'GST Road / Tambaram', 'West & North (Anna Nagar, Porur)', 'Other']},
-  {id: 'q5', title: 'Hooman, how far would you drive to take me there?', emphasis: true,
-   options: ['Under 30 min', '30–60 min', '60–90 min', '90+ min', 'Too far for me'],
-   good: ['60–90 min', '90+ min'], legacy: ['Under 30 min']},
-  {id: 'q6', title: 'Hooman, what would you pay for 90 minutes, just for us?', emphasis: true,
-   options: ['Below ₹4,000', '₹4,000–4,999', '₹5,000–5,999', '₹6,000+', 'Other'],
-   good: ['₹4,000–4,999', '₹5,000–5,999', '₹6,000+'], legacy: ['Other']},
-  {id: 'q7', title: 'Hooman, how often would we go?',
-   options: ['Every week', '2–3 times a month', 'Once a month', 'A few times a year']},
+  {id: 'q6', title: 'If a safe off-leash place opened near Chennai, would you take me?', emphasis: true,
+   options: ['Yes, definitely', 'Probably', 'Not sure', 'Probably not', 'No'], good: ['Yes, definitely', 'Probably']},
+  {id: 'q7', title: 'Would I enjoy it more…',
+   options: ['Just us, no other dogs', 'With a few friendly dogs', 'Either is fine']},
+  {id: 'q8', title: 'What’s the longest you’d drive, one way, to take me there?', emphasis: true,
+   options: ['Up to 30 min', '30–60 min', '60–90 min', 'Over 90 min'], good: ['60–90 min', 'Over 90 min']},
+  {id: 'q9', title: 'What would one visit of about 90 minutes be worth to you?', emphasis: true,
+   options: ['Under ₹1,000', '₹1,000–2,000', '₹2,000–3,500', '₹3,500–5,000', 'Over ₹5,000', 'I wouldn’t pay for this'], good: ['₹3,500–5,000', 'Over ₹5,000']},
+  {id: 'q10', title: 'How often would we go?',
+   options: ['Every week', '2–3 times a month', 'Once a month', 'A few times a year', 'Probably never']},
+  {id: 'q11', title: 'When would suit us best?', multi: true,
+   options: ['Weekday mornings', 'Weekday evenings', 'Weekend mornings', 'Weekend evenings']},
 ];
 
-/* Earlier survey wording -> current wording, so answers from before a wording change count together.
-   When the survey's wording changes, add the old wording here. */
-const ALIASES = {
-  q1: {'Running free, off my leash': 'Running free in a safe, fenced space', 'Sniffing new places': 'More sniffing around', 'Training and brain games': 'More games and training',
-       'A calm place to chill': 'More quiet time', 'Nothing, I have it all!': 'Nothing, you have it all',
-       'Running free': 'Running free in a safe, fenced space', 'Sniffing around': 'More sniffing around', 'Games and training': 'More games and training',
-       'Quiet time': 'More quiet time', 'Nothing, I’m happy': 'Nothing, you have it all',
-       'More running free': 'Running free in a safe, fenced space', 'An unleashed, secure space': 'Running free in a safe, fenced space'},
-  q2: {'I don’t get along with other dogs': 'You don’t get along with other dogs', 'Stray dogs scare me on walks': 'Stray dogs',
-       'Our society has strict pet rules': 'Society rules', 'The heat cuts my walks short': 'It’s too hot', 'None of these': 'Nothing, our walks are easy',
-       'I don’t like other dogs': 'You don’t get along with other dogs', 'No space to run': 'No space for you to run',
-       'Too hot': 'It’s too hot', 'Nothing': 'Nothing, our walks are easy'},
-  q3: {'Still looking': 'No, still looking', 'Not yet, but I’d love one': 'No, but I’d love one for you', 'We’re happy as we are': 'We don’t need one',
-       'No, but I’d love one': 'No, but I’d love one for you'},
-  q4: {'Outside Chennai': 'Other'},
-  q5: {'I wouldn’t drive that far': 'Too far for me'},
-  q6: {'That’s more than I’d pay': 'Below ₹4,000', 'Too much for me': 'Below ₹4,000'},
-};
-
-/* Turns one sheet row into current wording: lists for pick-any questions, single values for the rest.
-   Pick-any answers are stored as one comma-joined cell, and some answers contain commas themselves,
-   so known answers are matched longest first rather than split on commas. */
+/* Turns one sheet row into lists (pick-any questions) and single answers.
+   Pick-any answers are stored comma-joined, and some answers contain commas, so known answers are matched
+   longest first rather than split on commas. "Other: …" is always last in its cell; what follows it was typed. */
 function normalize(r) {
   const out = {...r, typed: {}};
   for (const q of QUESTIONS) {
-    const alias = ALIASES[q.id] || {}, cell = String(r[q.id] || '').trim();
+    let cell = String(r[q.id] || '').trim();
+    const at = cell.indexOf('Other:');
+    if (at !== -1) { out.typed[q.id] = cell.slice(at + 6).trim(); cell = cell.slice(0, at); }
     if (q.multi) {
       let rest = cell; const found = [];
-      for (const known of [...Object.keys(alias), ...q.options].sort((a, b) => b.length - a.length)) {
-        if (rest.includes(known)) { const v = alias[known] || known; if (!found.includes(v)) found.push(v); rest = rest.replace(known, ''); }
+      for (const known of q.options.filter(o => o !== 'Other').sort((a, b) => b.length - a.length)) {
+        if (rest.includes(known)) { found.push(known); rest = rest.replace(known, ''); }
       }
+      if (at !== -1) found.push('Other');
       out[q.id] = found;
-    } else if (cell.startsWith('Other:')) {
-      // A typed answer, e.g. "Other: Kanchipuram" or "Other: 3,500"
-      out.typed[q.id] = cell.slice(6).trim();
-      out[q.id] = q.id === 'q6' ? priceBucket(out.typed.q6) : 'Other';
     } else {
-      out[q.id] = alias[cell] || cell;
+      out[q.id] = at !== -1 ? 'Other' : cell;
     }
   }
   return out;
 }
-/* A typed price ("3,500", "₹4500", "5k", "3000-4000") goes into the matching range, using the first number.
-   Anything without a number stays as "Other" and is listed under "Amounts people typed". */
-function priceBucket(text) {
-  const m = String(text).replace(/,/g, '').match(/(\d+(?:\.\d+)?)\s*(k)?/i);
-  if (!m) return 'Other';
-  const n = parseFloat(m[1]) * (m[2] ? 1000 : 1);
-  return n >= 6000 ? '₹6,000+' : n >= 5000 ? '₹5,000–5,999' : n >= 4000 ? '₹4,000–4,999' : 'Below ₹4,000';
-}
+
 const SOURCE_NAMES = {whatsapp: 'WhatsApp', instagram: 'Instagram', direct: 'Direct link', test: 'Test'};
+const WOULD_COME = ['Yes, definitely', 'Probably'], FAR = ['60–90 min', 'Over 90 min'], WORTH = ['₹3,500–5,000', 'Over ₹5,000'];
+const comes = r => WOULD_COME.includes(r.q6), far = r => FAR.includes(r.q8), worth = r => WORTH.includes(r.q9);
 
 let key = '', rows = [], fetchedAt = null;
 const state = {source: 'all', hideTest: true, hideFast: true};
@@ -190,7 +169,7 @@ const store = {
   clear() { try { localStorage.removeItem(KEY_STORE); } catch (e) {} }
 };
 
-/* ---------- key screen ---------- */
+/* ---------- password screen ---------- */
 function showGate(message = '') {
   forgetBtn.hidden = true;
   const input = el('input', {type: 'password', id: 'key', autocomplete: 'current-password', placeholder: 'Password', 'aria-label': 'Password'});
@@ -211,7 +190,7 @@ function showGate(message = '') {
 /* ---------- data ---------- */
 async function load() {
   try {
-    const res = await fetch(`${SURVEY_ENDPOINT}?view=summary&key=${encodeURIComponent(key)}&t=${Date.now()}`);
+    const res = await fetch(`${SURVEY_ENDPOINT}?view=summary2&key=${encodeURIComponent(key)}&t=${Date.now()}`);
     const out = await res.json();
     if (!out.ok) { store.clear(); return 'That password didn’t work. Check it and try again.'; }
     if (!Array.isArray(out.rows)) return 'The sheet’s script needs the latest update before results can show. See the README.';
@@ -241,7 +220,7 @@ function count(q, list) {
     for (const v of q.multi ? r[q.id] : [r[q.id]]) counts.set(v, (counts.get(v) || 0) + 1);
   }
   let items = [...counts].map(([name, n]) => ({name, n}));
-  items = items.filter(it => it.n > 0 || !(q.legacy || []).includes(it.name)); // hide old options nobody chose
+  items = items.filter(it => it.n > 0 || it.name !== 'Other'); // "Other" only shows once someone picks it
   if (q.rank) items.sort((a, b) => b.n - a.n);
   return {items, base: answered.length};
 }
@@ -271,32 +250,31 @@ function render() {
     return;
   }
 
-  // Headline numbers for the Illalur decision
-  const q5 = list.filter(r => r.q5), q6 = list.filter(r => r.q6), q3 = list.filter(r => r.q3);
-  const far = r => ['60–90 min', '90+ min'].includes(r.q5);
-  const pays4 = r => ['₹4,000–4,999', '₹5,000–5,999', '₹6,000+'].includes(r.q6);
-  const pays5 = r => ['₹5,000–5,999', '₹6,000+'].includes(r.q6);
-  const both = list.filter(r => r.q5 && r.q6);
-  const looking = q3.filter(r => ['No, still looking', 'No, but I’d love one for you'].includes(r.q3)).length;
-  const signups = list.filter(r => r.signedUp).length;
+  // Headline numbers for the Illalur decision. Each share is of the people who answered that question.
+  const a6 = list.filter(r => r.q6), a7 = list.filter(r => r.q7), a8 = list.filter(r => r.q8), a9 = list.filter(r => r.q9), a11 = list.filter(r => r.q11.length);
+  const all3 = list.filter(r => r.q6 && r.q8 && r.q9), likely = all3.filter(r => comes(r) && far(r) && worth(r)).length;
+  const weekend = a11.filter(r => r.q11.some(t => t.startsWith('Weekend'))).length;
+  const definitely = a6.filter(r => r.q6 === 'Yes, definitely').length;
   const tile = (label, value, sub, cls = '') => el('div', {class: 'tile ' + cls}, el('div', {class: 'label', text: label}), el('div', {class: 'value', text: value}), el('div', {class: 'sub', text: sub}));
-  const share = (n, d) => `${pct(n, d)}%`;
-  const ofN = (n, d) => `${n} of ${d}`;
+  const share = (n, d) => `${pct(n, d)}%`, ofN = (n, d) => `${n} of ${d}`;
 
   content.append(
     el('div', {class: 'hero'}, el('span', {class: 'num', text: list.length.toLocaleString('en-IN')}), el('span', {class: 'lbl', text: list.length === 1 ? 'response' : 'responses'})),
     el('div', {class: 'tiles'},
-      tile('Would drive 60+ min', share(q5.filter(far).length, q5.length), ofN(q5.filter(far).length, q5.length) + ' · Illalur is ~75 min from Adyar', 'key'),
-      tile('Would pay ₹4,000+', share(q6.filter(pays4).length, q6.length), ofN(q6.filter(pays4).length, q6.length), 'key'),
-      tile('Drive 60+ min and pay ₹4,000+', share(both.filter(r => far(r) && pays4(r)).length, both.length), ofN(both.filter(r => far(r) && pays4(r)).length, both.length) + ' · your likeliest customers', 'key'),
-      tile('Would pay ₹5,000+', share(q6.filter(pays5).length, q6.length), ofN(q6.filter(pays5).length, q6.length)),
-      tile('Want a safe place', share(looking, q3.length), ofN(looking, q3.length) + ' still looking or would love one'),
-      tile('Early-access sign-ups', signups.toLocaleString('en-IN'), 'agreed to be contacted')
+      tile('Would take their dog', share(a6.filter(comes).length, a6.length), `${ofN(a6.filter(comes).length, a6.length)} · ${pct(definitely, a6.length)}% definitely`, 'key'),
+      tile('Would drive 60+ min', share(a8.filter(far).length, a8.length), ofN(a8.filter(far).length, a8.length) + ' · Illalur is ~75 min from Adyar', 'key'),
+      tile('Visit worth ₹3,500+', share(a9.filter(worth).length, a9.length), ofN(a9.filter(worth).length, a9.length), 'key'),
+      tile('Would come, drive 60+ and pay ₹3,500+', share(likely, all3.length), ofN(likely, all3.length) + ' · your likeliest customers', 'key'),
+      tile('Prefer just us', share(a7.filter(r => r.q7 === 'Just us, no other dogs').length, a7.length), 'no other dogs · private slots'),
+      tile('Want weekends', share(weekend, a11.length), ofN(weekend, a11.length) + ' picked a weekend time'),
+      tile('Early-access sign-ups', list.filter(r => r.signedUp).length.toLocaleString('en-IN'), 'agreed to be contacted')
     ),
     el('h2', {class: 'section', text: 'Every question'}),
     el('div', {class: 'grid'}, QUESTIONS.map(q => chart(q, list))),
     el('h2', {class: 'section', text: 'Breakdowns'}),
-    el('div', {class: 'grid'}, areaTable(list, far, pays4), channelTable(list), placesTable(list), otherAreasTable(list), typedPricesTable(list))
+    el('div', {class: 'grid'}, privateTable(list), areaTable(list), channelTable(list),
+      typedTable(list.map(r => r.typed.q4), 'Other places people take their dog', 'Typed after “Other:” on where-do-you-take-me', 'Place', 'None typed yet.'),
+      typedTable(list.map(r => r.typed.q5), 'Other areas people typed', 'Typed after “Other:” on where-do-we-live', 'Area', 'None typed yet.'))
   );
   app.replaceChildren(filters, content);
 }
@@ -329,15 +307,26 @@ function tableView(head, body, open = false) {
       el('tbody', {}, body.map(r => el('tr', {}, r.map((c, i) => el('td', {class: i ? 'n' : '', text: c})))))));
 }
 
-function areaTable(list, far, pays4) {
-  const groups = new Map();
-  list.filter(r => r.q4).forEach(r => { if (!groups.has(r.q4)) groups.set(r.q4, []); groups.get(r.q4).push(r); });
-  const body = [...groups].sort((a, b) => b[1].length - a[1].length).map(([area, rs]) => {
-    const d5 = rs.filter(r => r.q5), d6 = rs.filter(r => r.q6);
-    return [area, rs.length, d5.length ? pct(d5.filter(far).length, d5.length) + '%' : '–', d6.length ? pct(d6.filter(pays4).length, d6.length) + '%' : '–'];
+// Share of a group that meets a test, among those in the group who answered the question it depends on.
+const rate = (rs, field, test) => { const d = rs.filter(r => r[field]); return d.length ? pct(d.filter(test).length, d.length) + '%' : '–'; };
+
+function privateTable(list) {
+  const body = QUESTIONS[6].options.map(o => {
+    const rs = list.filter(r => r.q7 === o);
+    return [o, rs.length, rate(rs, 'q6', comes), rate(rs, 'q9', worth), rate(rs, 'q9', r => r.q9 === 'Over ₹5,000')];
   });
+  return el('section', {class: 'card'}, el('h2', {text: 'Private or shared, and what it’s worth'}),
+    el('div', {class: 'meta', text: 'Do people who want “just us” value a visit more? In Bengaluru, private slots earn about twice a shared one.'}),
+    tableView(['Prefers', 'People', 'Would come', 'Worth ₹3,500+', 'Over ₹5,000'], body, true));
+}
+
+function areaTable(list) {
+  const groups = new Map();
+  list.filter(r => r.q5).forEach(r => { if (!groups.has(r.q5)) groups.set(r.q5, []); groups.get(r.q5).push(r); });
+  const body = [...groups].sort((a, b) => b[1].length - a[1].length).map(([area, rs]) =>
+    [area, rs.length, rate(rs, 'q6', comes), rate(rs, 'q8', far), rate(rs, 'q9', worth)]);
   return el('section', {class: 'card'}, el('h2', {text: 'By area'}), el('div', {class: 'meta', text: 'Where the people willing to make the drive live'}),
-    tableView(['Area', 'Responses', 'Drive 60+', 'Pay ₹4,000+'], body, true));
+    tableView(['Area', 'People', 'Would come', 'Drive 60+', 'Worth ₹3,500+'], body, true));
 }
 
 function channelTable(list) {
@@ -358,9 +347,6 @@ function typedTable(values, title, meta, head, none) {
   return el('section', {class: 'card'}, el('h2', {text: title}), el('div', {class: 'meta', text: meta}),
     body.length ? tableView([head, 'Mentions'], body, true) : el('p', {class: 'meta', text: none}));
 }
-const placesTable = list => typedTable(list.map(r => r.place), 'Places people already use', 'Typed after “Yes, it’s:” on the safe place question', 'Place', 'None named yet.');
-const otherAreasTable = list => typedTable(list.map(r => r.typed.q4), 'Other areas people typed', 'From “Other:” on the where-do-we-live question', 'Area', 'None typed yet.');
-const typedPricesTable = list => typedTable(list.map(r => r.typed.q6), 'Amounts people typed', 'From “Other:” on the price question. Each is also counted in its range above.', 'Amount', 'None typed yet.');
 
 function showTip(e, row, value, name) {
   tip.replaceChildren(el('b', {text: value}), el('span', {text: name}));
@@ -377,7 +363,7 @@ forgetBtn.onclick = () => { store.clear(); key = ''; rows = []; showGate(); };
 /* Start: a password in the link (#key=...) or one saved on this device opens the results straight away. */
 async function start() {
   const fromHash = new URLSearchParams(location.hash.slice(1)).get('key');
-  if (fromHash) history.replaceState(null, '', location.pathname); // keep the key out of the address bar
+  if (fromHash) history.replaceState(null, '', location.pathname); // keep the password out of the address bar
   key = fromHash || store.get();
   if (!key) return showGate();
   app.replaceChildren(el('p', {class: 'empty', text: 'Loading results…'}));

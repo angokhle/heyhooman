@@ -1,32 +1,33 @@
 /**
  * @OnlyCurrentDoc  (asks Google for access to this one sheet only, not all your files)
  *
- * Hey Hooman survey: receives answers from heyhooman.in and saves each one
- * as a row in the "Responses" tab of the Google Sheet this script belongs to.
+ * Hey Hooman survey: receives answers from heyhooman.in and saves each one as a row
+ * in this Google Sheet.
+ *   - The 12-question survey (v2, from December 2026) goes to the "Responses v2" tab.
+ *   - The earlier 8-question survey (v1) stays in the "Responses" tab.
  *
  * Setup steps are in the repo README. After any change to this file, publish
  * it again with Deploy > Manage deployments > Edit > Version: New version, so
  * the web address stays the same.
  */
 
-const SHEET_NAME = 'Responses';
+const TAIL_HEADERS = ['Phone', 'Email', 'OK to contact', 'Seconds to complete'];
 
-const HEADERS = [
-  'Submitted at',
-  'Source',
-  'Q1 What I miss most',
-  'Q2 Sounds like me',
-  'Q3 Found a stress-free place?',
-  'Q3 Place they use',
-  'Q4 Area',
-  'Q5 Drive time',
-  'Q6 Would pay for 90 min',
-  'Q7 How often',
-  'Phone',
-  'Email',
-  'OK to contact',
-  'Seconds to complete',
-];
+const SURVEYS = {
+  'hey-hooman-chennai-v1': {
+    sheet: 'Responses',
+    headers: ['Submitted at', 'Source', 'Q1 What I miss most', 'Q2 Sounds like me', 'Q3 Found a stress-free place?',
+      'Q3 Place they use', 'Q4 Area', 'Q5 Drive time', 'Q6 Would pay for 90 min', 'Q7 How often', ...TAIL_HEADERS],
+    answers: (d, a) => [list_(a.q1), list_(a.q2), list_(a.q3), text_(d.existingPlace, 100), list_(a.q4), list_(a.q5), list_(a.q6), list_(a.q7)],
+  },
+  'hey-hooman-chennai-v2': {
+    sheet: 'Responses v2',
+    headers: ['Submitted at', 'Source', 'Q1 Sounds like me', 'Q2 Needs more of', 'Q3 What makes walks hard', 'Q4 Where we go now',
+      'Q5 Area', 'Q6 Would take me', 'Q7 Just us or friends', 'Q8 Longest drive (one way)', 'Q9 Worth per 90-min visit',
+      'Q10 How often', 'Q11 Best times', ...TAIL_HEADERS],
+    answers: (d, a) => ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9', 'q10', 'q11'].map(k => list_(a[k])),
+  },
+};
 
 function doPost(e) {
   try {
@@ -36,22 +37,13 @@ function doPost(e) {
     // Reply as if it worked so the bot does not retry.
     if (data.website) return reply_({ ok: true });
 
-    if (data.survey !== 'hey-hooman-chennai-v1') {
-      return reply_({ ok: false, error: 'unknown survey' });
-    }
+    const survey = SURVEYS[data.survey];
+    if (!survey) return reply_({ ok: false, error: 'unknown survey' });
 
-    const a = data.answers || {};
     const row = [
       new Date(),
       text_(data.source, 30),
-      list_(a.q1),
-      list_(a.q2),
-      list_(a.q3),
-      text_(data.existingPlace, 100),
-      list_(a.q4),
-      list_(a.q5),
-      list_(a.q6),
-      list_(a.q7),
+      ...survey.answers(data, data.answers || {}),
       text_(data.phone, 25),
       text_(data.email, 120),
       data.contactConsent === true ? 'Yes' : 'No',
@@ -61,7 +53,7 @@ function doPost(e) {
     const lock = LockService.getScriptLock();
     lock.waitLock(10000);
     try {
-      sheet_().appendRow(row);
+      sheet_(survey).appendRow(row);
     } finally {
       lock.releaseLock();
     }
@@ -73,49 +65,66 @@ function doPost(e) {
 }
 
 // Opening the web address in a browser shows a "running" message, so you can check it is live.
-// The results page (heyhooman.in/results) asks for ?view=summary&key=... and gets the answers back,
-// but only with the right key, and never with phone numbers or emails.
-// Set the key in Project Settings > Script Properties as RESULTS_KEY.
+// The results pages ask for the answers with the password (RESULTS_KEY in Script Properties):
+//   heyhooman.in/results     -> ?view=summary2 (12-question survey)
+//   heyhooman.in/results/v1  -> ?view=summary  (earlier 8-question survey)
+// Phone numbers and emails are never sent back.
 function doGet(e) {
   const p = (e && e.parameter) || {};
-  if (p.view === 'summary') {
+  if (p.view === 'summary' || p.view === 'summary2') {
     const key = PropertiesService.getScriptProperties().getProperty('RESULTS_KEY');
     if (!key || String(p.key || '') !== key) return reply_({ ok: false, error: 'wrong key' });
-    return reply_({ ok: true, rows: summaryRows_() });
+    return reply_({ ok: true, rows: p.view === 'summary2' ? summaryV2_() : summaryV1_() });
   }
   return reply_({ ok: true, message: 'Hey Hooman survey endpoint is running.' });
 }
 
-function summaryRows_() {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME);
+function readRows_(survey) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(survey.sheet);
   if (!sheet || sheet.getLastRow() < 2) return [];
-  const values = sheet.getRange(2, 1, sheet.getLastRow() - 1, HEADERS.length).getValues();
-  return values.map(r => ({
-    at: Object.prototype.toString.call(r[0]) === '[object Date]' ? r[0].toISOString() : String(r[0]),
-    source: String(r[1] || ''),
-    q1: String(r[2] || ''), q2: String(r[3] || ''), q3: String(r[4] || ''), place: String(r[5] || ''),
-    q4: String(r[6] || ''), q5: String(r[7] || ''), q6: String(r[8] || ''), q7: String(r[9] || ''),
+  return sheet.getRange(2, 1, sheet.getLastRow() - 1, survey.headers.length).getValues();
+}
+
+const iso_ = v => Object.prototype.toString.call(v) === '[object Date]' ? v.toISOString() : String(v);
+const str_ = v => String(v === undefined || v === null ? '' : v);
+
+function summaryV1_() {
+  return readRows_(SURVEYS['hey-hooman-chennai-v1']).map(r => ({
+    at: iso_(r[0]),
+    source: str_(r[1]),
+    q1: str_(r[2]), q2: str_(r[3]), q3: str_(r[4]), place: str_(r[5]),
+    q4: str_(r[6]), q5: str_(r[7]), q6: str_(r[8]), q7: str_(r[9]),
     signedUp: Boolean(r[10] || r[11]) && r[12] === 'Yes',
     seconds: r[13] === '' ? null : Number(r[13]),
   }));
 }
 
-function sheet_() {
+function summaryV2_() {
+  return readRows_(SURVEYS['hey-hooman-chennai-v2']).map(r => {
+    const out = { at: iso_(r[0]), source: str_(r[1]) };
+    for (let i = 1; i <= 11; i++) out['q' + i] = str_(r[i + 1]);
+    out.signedUp = Boolean(r[13] || r[14]) && r[15] === 'Yes';
+    out.seconds = r[16] === '' ? null : Number(r[16]);
+    return out;
+  });
+}
+
+function sheet_(survey) {
   const book = SpreadsheetApp.getActiveSpreadsheet();
-  let sheet = book.getSheetByName(SHEET_NAME);
-  if (!sheet) sheet = book.insertSheet(SHEET_NAME);
+  let sheet = book.getSheetByName(survey.sheet);
+  if (!sheet) sheet = book.insertSheet(survey.sheet);
   if (sheet.getLastRow() === 0) {
-    sheet.appendRow(HEADERS);
+    sheet.appendRow(survey.headers);
     sheet.setFrozenRows(1);
-    sheet.getRange(1, 1, 1, HEADERS.length).setFontWeight('bold');
+    sheet.getRange(1, 1, 1, survey.headers.length).setFontWeight('bold');
   }
   return sheet;
 }
 
-// Joins a list of chosen answers into one cell, e.g. "Sniffing new places, A calm place to chill".
+// Joins a list of chosen answers into one cell, e.g. "The beach, Daycare".
 function list_(value) {
   if (!Array.isArray(value)) return '';
-  return safe_(value.slice(0, 8).map(v => String(v).slice(0, 80)).join(', '));
+  return safe_(value.slice(0, 12).map(v => String(v).slice(0, 100)).join(', '));
 }
 
 function text_(value, max) {
