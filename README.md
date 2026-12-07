@@ -1,6 +1,6 @@
 # Hey Hooman! Chennai dog survey
 
-An 8-question survey for Chennai dog parents, served at **https://heyhooman.in**. Each response is saved as a row in a Google Sheet.
+A 12-question survey for Chennai dog parents, served at **https://heyhooman.in**. Each response is saved as a row in a Google Sheet: the current survey in the **Responses v2** tab, and the earlier 8-question survey (before 8 December 2026) in the **Responses** tab.
 
 | File | What it is |
 |---|---|
@@ -58,6 +58,8 @@ Use a different link for each channel so the sheet's **Source** column shows whe
 - Instagram: `https://heyhooman.in/?src=instagram`
 
 ## 5. See the results at heyhooman.in/results
+
+The current survey's results are at **heyhooman.in/results**. The earlier 8-question survey's are at **heyhooman.in/results/v1**. Both use the same password.
 
 A private results page with the headline numbers for the Illalur decision, a chart for every question, and breakdowns by area, channel and the places people already use. It never shows phone numbers or emails, and it asks for a password.
 
