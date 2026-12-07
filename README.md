@@ -71,6 +71,8 @@ One-time setup in the Apps Script editor:
 
 Then open **heyhooman.in/results** and enter the password. Your browser remembers it until you click **Log out on this device**. To share with your team, send them the password, or the link `https://heyhooman.in/results/#key=YOUR-PASSWORD`. To change the password, edit `RESULTS_KEY` in Script Properties. No redeploy is needed.
 
+**Giving other people access:** add a script property `RESULTS_KEYS` with one `name=password` pair per person, separated by commas, for example `vidya=hh-…, anushka=hh-…`. Each person uses their own password. To remove someone, delete their pair and save. No redeploy is needed. Keep the passwords out of this public repo.
+
 ## What lands in the sheet
 
 One row per response: time, source, the answer to each question, the place they named (if any), phone, email, whether they agreed to be contacted, and how many seconds they took. Anything under about 10 seconds is probably a bot or a mis-tap, so filter those out before you count.

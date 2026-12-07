@@ -65,18 +65,33 @@ function doPost(e) {
 }
 
 // Opening the web address in a browser shows a "running" message, so you can check it is live.
-// The results pages ask for the answers with the password (RESULTS_KEY in Script Properties):
+// The results pages ask for the answers with a password:
 //   heyhooman.in/results     -> ?view=summary2 (12-question survey)
 //   heyhooman.in/results/v1  -> ?view=summary  (earlier 8-question survey)
 // Phone numbers and emails are never sent back.
 function doGet(e) {
   const p = (e && e.parameter) || {};
   if (p.view === 'summary' || p.view === 'summary2') {
-    const key = PropertiesService.getScriptProperties().getProperty('RESULTS_KEY');
-    if (!key || String(p.key || '') !== key) return reply_({ ok: false, error: 'wrong key' });
+    const given = String(p.key || '').trim();
+    if (!given || !resultsPasswords_().includes(given)) return reply_({ ok: false, error: 'wrong key' });
     return reply_({ ok: true, rows: p.view === 'summary2' ? summaryV2_() : summaryV1_() });
   }
   return reply_({ ok: true, message: 'Hey Hooman survey endpoint is running.' });
+}
+
+// Passwords for the results pages, kept in Project Settings > Script Properties (never in this code):
+//   RESULTS_KEY   the owner's password
+//   RESULTS_KEYS  everyone else's, as name=password pairs separated by commas,
+//                 e.g.  vidya=hh-abc123, anushka=hh-def456
+// To remove someone's access, delete their pair and save. No redeploy needed.
+function resultsPasswords_() {
+  const props = PropertiesService.getScriptProperties();
+  const list = [String(props.getProperty('RESULTS_KEY') || '').trim()];
+  String(props.getProperty('RESULTS_KEYS') || '').split(/[,\n]/).forEach(pair => {
+    const pw = pair.includes('=') ? pair.slice(pair.indexOf('=') + 1) : pair;
+    list.push(pw.trim());
+  });
+  return list.filter(Boolean);
 }
 
 function readRows_(survey) {
