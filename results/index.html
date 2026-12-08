@@ -47,7 +47,7 @@ header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
 .tile .label{font-size:13px;color:var(--ink-2)}
 .tile .value{font:600 30px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;margin-top:4px}
 .tile .sub{font-size:12px;color:var(--ink-3)}
-.tile.key{box-shadow:inset 3px 0 0 var(--accent)}
+.tile.key{box-shadow:inset 3px 0 0 var(--accent)}.tile.small .value{font-size:22px;line-height:1.35}
 /* chart cards */
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
 .card{background:var(--surface);border-radius:6px;padding:16px 18px 12px;position:relative}
@@ -94,7 +94,7 @@ th.n{text-align:right}
 const SURVEY_ENDPOINT = 'https://script.google.com/macros/s/AKfycby4KUXgllT_LcLXf0x1v93LiCOwrvSxEUnAGhmHk5YstN0JyfUyCiZLlUS_RJxaXOqDFg/exec';
 const KEY_STORE = 'hh-results-key';
 
-/* The 12-question survey (v2). Wording must match the survey page exactly.
+/* The 13-question survey (v2). Wording must match the survey page exactly.
    multi = pick any; rank = sort bars by count; good = answers that fit Illalur (gold on those charts). */
 const QUESTIONS = [
   {id: 'q1', title: 'Hooman, which of these sound like me?', multi: true, rank: true,
@@ -114,13 +114,17 @@ const QUESTIONS = [
    options: ['Just us, no other dogs', 'With a few friendly dogs', 'Either is fine']},
   {id: 'q8', title: 'What’s the longest you’d drive, one way, to take me there?', emphasis: true,
    options: ['Up to 30 min', '30–60 min', '60–90 min', 'Over 90 min'], good: ['60–90 min', 'Over 90 min']},
-  {id: 'q9', title: 'What would one visit of about 90 minutes be worth to you?', emphasis: true,
-   options: ['Under ₹1,000', '₹1,000–2,000', '₹2,000–3,500', '₹3,500–5,000', 'Over ₹5,000', 'I wouldn’t pay for this'], good: ['₹3,500–5,000', 'Over ₹5,000']},
-  {id: 'q10', title: 'How often would we go?',
+  // Q9 is the price test: each person saw one random price. It gets its own card (priceTestCard), not a plain chart.
+  {id: 'q9', title: 'Would you book a 90-minute visit, just us, at the price shown?', priceTest: true,
+   options: ['Yes, definitely', 'Probably', 'Not at that price']},
+  {id: 'q10', title: 'What’s the most you’d pay for 90 minutes, just us?', emphasis: true,
+   options: ['Under ₹4,000', '₹4,000–4,999', '₹5,000–5,999', '₹6,000 or more'], good: ['₹4,000–4,999', '₹5,000–5,999', '₹6,000 or more']},
+  {id: 'q11', title: 'How often would we go?',
    options: ['Every week', '2–3 times a month', 'Once a month', 'A few times a year', 'Probably never']},
-  {id: 'q11', title: 'When would suit us best?', multi: true,
+  {id: 'q12', title: 'When would suit us best?', multi: true,
    options: ['Weekday mornings', 'Weekday evenings', 'Weekend mornings', 'Weekend evenings']},
 ];
+const PRICES = ['₹4,000', '₹5,000', '₹6,000'];
 
 /* Turns one sheet row into lists (pick-any questions) and single answers.
    Pick-any answers are stored comma-joined, and some answers contain commas, so known answers are matched
@@ -146,8 +150,10 @@ function normalize(r) {
 }
 
 const SOURCE_NAMES = {whatsapp: 'WhatsApp', instagram: 'Instagram', direct: 'Direct link', test: 'Test'};
-const WOULD_COME = ['Yes, definitely', 'Probably'], FAR = ['60–90 min', 'Over 90 min'], WORTH = ['₹3,500–5,000', 'Over ₹5,000'];
-const comes = r => WOULD_COME.includes(r.q6), far = r => FAR.includes(r.q8), worth = r => WORTH.includes(r.q9);
+const WOULD_COME = ['Yes, definitely', 'Probably'], FAR = ['60–90 min', 'Over 90 min'], PAYS4 = ['₹4,000–4,999', '₹5,000–5,999', '₹6,000 or more'];
+const comes = r => WOULD_COME.includes(r.q6), far = r => FAR.includes(r.q8), worth = r => PAYS4.includes(r.q10);
+const pays5 = r => ['₹5,000–5,999', '₹6,000 or more'].includes(r.q10);
+const books = r => ['Yes, definitely', 'Probably'].includes(r.q9);
 
 let key = '', rows = [], fetchedAt = null;
 const state = {source: 'all', hideTest: true, hideFast: true};
@@ -251,9 +257,10 @@ function render() {
   }
 
   // Headline numbers for the Illalur decision. Each share is of the people who answered that question.
-  const a6 = list.filter(r => r.q6), a7 = list.filter(r => r.q7), a8 = list.filter(r => r.q8), a9 = list.filter(r => r.q9), a11 = list.filter(r => r.q11.length);
-  const all3 = list.filter(r => r.q6 && r.q8 && r.q9), likely = all3.filter(r => comes(r) && far(r) && worth(r)).length;
-  const weekend = a11.filter(r => r.q11.some(t => t.startsWith('Weekend'))).length;
+  const a6 = list.filter(r => r.q6), a7 = list.filter(r => r.q7), a8 = list.filter(r => r.q8), a10 = list.filter(r => r.q10), a12 = list.filter(r => r.q12.length);
+  const all3 = list.filter(r => r.q6 && r.q8 && r.q10), likely = all3.filter(r => comes(r) && far(r) && worth(r)).length;
+  const weekend = a12.filter(r => r.q12.some(t => t.startsWith('Weekend'))).length;
+  const yesAt = PRICES.map(pr => { const rs = list.filter(r => r.priceShown === pr && r.q9); return {pr, n: rs.length, yes: rs.filter(books).length}; });
   const definitely = a6.filter(r => r.q6 === 'Yes, definitely').length;
   const tile = (label, value, sub, cls = '') => el('div', {class: 'tile ' + cls}, el('div', {class: 'label', text: label}), el('div', {class: 'value', text: value}), el('div', {class: 'sub', text: sub}));
   const share = (n, d) => `${pct(n, d)}%`, ofN = (n, d) => `${n} of ${d}`;
@@ -263,14 +270,15 @@ function render() {
     el('div', {class: 'tiles'},
       tile('Would take their dog', share(a6.filter(comes).length, a6.length), `${ofN(a6.filter(comes).length, a6.length)} · ${pct(definitely, a6.length)}% definitely`, 'key'),
       tile('Would drive 60+ min', share(a8.filter(far).length, a8.length), ofN(a8.filter(far).length, a8.length) + ' · Illalur is ~75 min from Adyar', 'key'),
-      tile('Visit worth ₹3,500+', share(a9.filter(worth).length, a9.length), ofN(a9.filter(worth).length, a9.length), 'key'),
-      tile('Would come, drive 60+ and pay ₹3,500+', share(likely, all3.length), ofN(likely, all3.length) + ' · your likeliest customers', 'key'),
+      tile('Would book at ₹4k · ₹5k · ₹6k', yesAt.map(x => x.n ? pct(x.yes, x.n) + '%' : '–').join(' · '), 'random price test · ' + yesAt.map(x => x.n).join(' / ') + ' people saw each', 'key small'),
+      tile('Would pay ₹4,000+', share(a10.filter(worth).length, a10.length), ofN(a10.filter(worth).length, a10.length) + ' · most they’d pay', 'key'),
+      tile('Would come, drive 60+ and pay ₹4,000+', share(likely, all3.length), ofN(likely, all3.length) + ' · your likeliest customers', 'key'),
       tile('Prefer just us', share(a7.filter(r => r.q7 === 'Just us, no other dogs').length, a7.length), 'no other dogs · private slots'),
-      tile('Want weekends', share(weekend, a11.length), ofN(weekend, a11.length) + ' picked a weekend time'),
+      tile('Want weekends', share(weekend, a12.length), ofN(weekend, a12.length) + ' picked a weekend time'),
       tile('Early-access sign-ups', list.filter(r => r.signedUp).length.toLocaleString('en-IN'), 'agreed to be contacted')
     ),
     el('h2', {class: 'section', text: 'Every question'}),
-    el('div', {class: 'grid'}, QUESTIONS.map(q => chart(q, list))),
+    el('div', {class: 'grid'}, QUESTIONS.map(q => q.priceTest ? priceTestCard(list) : chart(q, list))),
     el('h2', {class: 'section', text: 'Breakdowns'}),
     el('div', {class: 'grid'}, privateTable(list), areaTable(list), channelTable(list),
       typedTable(list.map(r => r.typed.q4), 'Other places people take their dog', 'Typed after “Other:” on where-do-you-take-me', 'Place', 'None typed yet.'),
@@ -313,20 +321,46 @@ const rate = (rs, field, test) => { const d = rs.filter(r => r[field]); return d
 function privateTable(list) {
   const body = QUESTIONS[6].options.map(o => {
     const rs = list.filter(r => r.q7 === o);
-    return [o, rs.length, rate(rs, 'q6', comes), rate(rs, 'q9', worth), rate(rs, 'q9', r => r.q9 === 'Over ₹5,000')];
+    return [o, rs.length, rate(rs, 'q6', comes), rate(rs, 'q10', worth), rate(rs, 'q10', pays5)];
   });
   return el('section', {class: 'card'}, el('h2', {text: 'Private or shared, and what it’s worth'}),
     el('div', {class: 'meta', text: 'Do people who want “just us” value a visit more? In Bengaluru, private slots earn about twice a shared one.'}),
-    tableView(['Prefers', 'People', 'Would come', 'Worth ₹3,500+', 'Over ₹5,000'], body, true));
+    tableView(['Prefers', 'People', 'Would come', 'Pay ₹4,000+', 'Pay ₹5,000+'], body, true));
 }
 
 function areaTable(list) {
   const groups = new Map();
   list.filter(r => r.q5).forEach(r => { if (!groups.has(r.q5)) groups.set(r.q5, []); groups.get(r.q5).push(r); });
   const body = [...groups].sort((a, b) => b[1].length - a[1].length).map(([area, rs]) =>
-    [area, rs.length, rate(rs, 'q6', comes), rate(rs, 'q8', far), rate(rs, 'q9', worth)]);
+    [area, rs.length, rate(rs, 'q6', comes), rate(rs, 'q8', far), rate(rs, 'q10', worth)]);
   return el('section', {class: 'card'}, el('h2', {text: 'By area'}), el('div', {class: 'meta', text: 'Where the people willing to make the drive live'}),
-    tableView(['Area', 'People', 'Would come', 'Drive 60+', 'Worth ₹3,500+'], body, true));
+    tableView(['Area', 'People', 'Would come', 'Drive 60+', 'Pay ₹4,000+'], body, true));
+}
+
+/* Price test (Q9): each person saw one random price. A bar per price shows the share who'd book
+   ("Yes, definitely" or "Probably"). Compare the bars: where they drop sharply is the price ceiling. */
+function priceTestCard(list) {
+  const groups = PRICES.map(pr => {
+    const rs = list.filter(r => r.priceShown === pr && r.q9);
+    const n = q => rs.filter(r => r.q9 === q).length;
+    return {pr, total: rs.length, yes: rs.filter(books).length, def: n('Yes, definitely'), prob: n('Probably'), no: n('Not at that price')};
+  });
+  const card = el('section', {class: 'card'}, el('h2', {text: 'Would you book a 90-minute visit, just us, at this price?'}),
+    el('div', {class: 'meta', text: `Each person saw one price at random · ${groups.map(g => g.total).join(' / ')} people saw ₹4k / ₹5k / ₹6k. Bars show the share who’d book (definitely or probably). Small groups move a lot, so read the trend.`}));
+  const bars = el('div', {class: 'bars', role: 'list'});
+  for (const g of groups) {
+    const share = pct(g.yes, g.total);
+    const row = el('div', {class: 'row', role: 'listitem', tabindex: '0', 'aria-label': `At ${g.pr}: ${g.yes} of ${g.total} would book, ${share}%`},
+      el('div', {class: 'name', text: `At ${g.pr}`}),
+      el('div', {class: 'track'}, el('div', {class: 'bar' + (g.yes ? '' : ' zero'), style: `width:calc((100% - 52px) * ${share / 100})`}), el('span', {class: 'pct', text: g.total ? share + '%' : '–'})));
+    const show = e => showTip(e, row, `${g.yes} of ${g.total} would book · ${share}%`, `${g.def} definitely · ${g.prob} probably · ${g.no} not at that price`);
+    row.addEventListener('pointermove', show); row.addEventListener('focus', show);
+    row.addEventListener('pointerleave', hideTip); row.addEventListener('blur', hideTip);
+    bars.append(row);
+  }
+  card.append(bars, tableView(['Price shown', 'People', 'Definitely', 'Probably', 'Not at that price', 'Would book'],
+    groups.map(g => [g.pr, g.total, g.def, g.prob, g.no, g.total ? pct(g.yes, g.total) + '%' : '–'])));
+  return card;
 }
 
 function channelTable(list) {
