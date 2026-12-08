@@ -62,8 +62,11 @@ const QS = [
    a: ['Just us, no other dogs', 'With a few friendly dogs', 'Either is fine']},
   {t: 'What’s the longest you’d drive, one way, to take me there?', h: 'Pick one.', photo: 'splash',
    a: ['Up to 30 min', '30–60 min', '60–90 min', 'Over 90 min']},
-  {t: 'Hooman, what would one visit of about 90 minutes be worth to you?', h: 'Pick one.', photo: 'hero',
-   a: ['Under ₹1,000', '₹1,000–2,000', '₹2,000–3,500', '₹3,500–5,000', 'Over ₹5,000', 'I wouldn’t pay for this']},
+  // Price test: each visitor sees ONE price, chosen at random (see SHOWN_PRICE), before any list of prices.
+  {t: 'Would you book a 90-minute visit, just us, for {PRICE}?', h: 'Pick one.', photo: 'hero',
+   a: ['Yes, definitely', 'Probably', 'Not at that price']},
+  {t: 'Hooman, what’s the most you’d pay for 90 minutes, just us?', h: 'Pick one.', photo: 'sniff',
+   a: ['Under ₹4,000', '₹4,000–4,999', '₹5,000–5,999', '₹6,000 or more']},
   {t: 'How often would we go?', h: 'Pick one.', photo: 'run',
    a: ['Every week', '2–3 times a month', 'Once a month', 'A few times a year', 'Probably never']},
   {t: 'When would suit us best?', h: 'Pick any.', many: true, photo: 'rest',
@@ -71,6 +74,9 @@ const QS = [
   {t: 'Hooman, can I be one of the first to hear if it happens?', h: 'Leave your number or email. Both are optional.', contact: true, photo: 'hero', a: []}
 ];
 const LAST = QS.length - 1;   // the contact page
+const PRICES = ['₹4,000', '₹5,000', '₹6,000'];
+const SHOWN_PRICE = PRICES[Math.floor(Math.random() * PRICES.length)]; // one per visitor, so price groups are comparable
+const titleOf = q => q.t.replace('{PRICE}', SHOWN_PRICE);
 const START = -1, THANKS = QS.length;
 
 let lastStep = null, step = START, answers = QS.map(() => []), texts = QS.map(() => ''), phone = '', email = '', consent = false, honey = '', startedAt = null, sending = false;
@@ -115,8 +121,8 @@ function render() {
   const q = QS[step];
   let html = `<div class="count">Question ${step + 1} of ${QS.length}</div>
     <div class="bar" role="progressbar" aria-label="Survey progress" aria-valuenow="${step + 1}" aria-valuemin="0" aria-valuemax="${QS.length}"><span style="width:${(step + 1) / QS.length * 100}%"></span></div>
-    <h2 tabindex="-1"${q.t.length > 60 ? ' class="long"' : ''}>${esc(q.t)}</h2><p>${esc(q.h)}</p>
-    <div class="choices" role="group" aria-label="${esc(q.t)}">${q.a.map((a, i) => `<button class="choice" type="button" data-i="${i}" aria-pressed="${answers[step].includes(a)}">${esc(a)}</button>`).join('')}</div>`;
+    <h2 tabindex="-1"${titleOf(q).length > 60 ? ' class="long"' : ''}>${esc(titleOf(q))}</h2><p>${esc(q.h)}</p>
+    <div class="choices" role="group" aria-label="${esc(titleOf(q))}">${q.a.map((a, i) => `<button class="choice" type="button" data-i="${i}" aria-pressed="${answers[step].includes(a)}">${esc(a)}</button>`).join('')}</div>`;
   if (wantsText(step)) {
     html += `<label class="field">Please tell us<input id="other" maxlength="80" value="${esc(texts[step])}"></label>`;
   }
@@ -178,6 +184,7 @@ async function next() {
     answers: Object.fromEntries(QS.slice(0, LAST).map((qq, i) => ['q' + (i + 1),
       answers[i].slice().sort((x, y) => qq.a.indexOf(x) - qq.a.indexOf(y))
         .map(a => qq.other && a === qq.other ? `${a} ${texts[i].trim()}` : a)])),
+    priceShown: SHOWN_PRICE, // the price this person saw in question 9
     phone: phone.trim(), email: email.trim(), contactConsent: consent,
     elapsedSec: startedAt ? Math.round((Date.now() - startedAt) / 1000) : null,
     website: honey

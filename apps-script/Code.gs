@@ -3,7 +3,7 @@
  *
  * Hey Hooman survey: receives answers from heyhooman.in and saves each one as a row
  * in this Google Sheet.
- *   - The 12-question survey (v2, from December 2026) goes to the "Responses v2" tab.
+ *   - The 13-question survey (v2, from December 2026) goes to the "Responses v2" tab.
  *   - The earlier 8-question survey (v1) stays in the "Responses" tab.
  *
  * Setup steps are in the repo README. After any change to this file, publish
@@ -23,9 +23,13 @@ const SURVEYS = {
   'hey-hooman-chennai-v2': {
     sheet: 'Responses v2',
     headers: ['Submitted at', 'Source', 'Q1 Sounds like me', 'Q2 Needs more of', 'Q3 What makes walks hard', 'Q4 Where we go now',
-      'Q5 Area', 'Q6 Would take me', 'Q7 Just us or friends', 'Q8 Longest drive (one way)', 'Q9 Worth per 90-min visit',
-      'Q10 How often', 'Q11 Best times', ...TAIL_HEADERS],
-    answers: (d, a) => ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9', 'q10', 'q11'].map(k => list_(a[k])),
+      'Q5 Area', 'Q6 Would take me', 'Q7 Just us or friends', 'Q8 Longest drive (one way)',
+      'Q9 Price shown', 'Q9 Would book at that price', 'Q10 Most they’d pay', 'Q11 How often', 'Q12 Best times', ...TAIL_HEADERS],
+    answers: (d, a) => [
+      ...['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8'].map(k => list_(a[k])),
+      text_(d.priceShown, 12),   // each visitor is shown one random price in Q9
+      ...['q9', 'q10', 'q11', 'q12'].map(k => list_(a[k])),
+    ],
   },
 };
 
@@ -66,7 +70,7 @@ function doPost(e) {
 
 // Opening the web address in a browser shows a "running" message, so you can check it is live.
 // The results pages ask for the answers with a password:
-//   heyhooman.in/results     -> ?view=summary2 (12-question survey)
+//   heyhooman.in/results     -> ?view=summary2 (13-question survey)
 //   heyhooman.in/results/v1  -> ?view=summary  (earlier 8-question survey)
 // Phone numbers and emails are never sent back.
 function doGet(e) {
@@ -114,12 +118,15 @@ function summaryV1_() {
   }));
 }
 
+// Columns: 0 time, 1 source, 2-9 Q1-Q8, 10 price shown, 11-14 Q9-Q12, 15 phone, 16 email, 17 OK to contact, 18 seconds
 function summaryV2_() {
   return readRows_(SURVEYS['hey-hooman-chennai-v2']).map(r => {
     const out = { at: iso_(r[0]), source: str_(r[1]) };
-    for (let i = 1; i <= 11; i++) out['q' + i] = str_(r[i + 1]);
-    out.signedUp = Boolean(r[13] || r[14]) && r[15] === 'Yes';
-    out.seconds = r[16] === '' ? null : Number(r[16]);
+    for (let i = 1; i <= 8; i++) out['q' + i] = str_(r[i + 1]);
+    out.priceShown = str_(r[10]);
+    for (let i = 9; i <= 12; i++) out['q' + i] = str_(r[i + 2]);
+    out.signedUp = Boolean(r[15] || r[16]) && r[17] === 'Yes';
+    out.seconds = r[18] === '' ? null : Number(r[18]);
     return out;
   });
 }
